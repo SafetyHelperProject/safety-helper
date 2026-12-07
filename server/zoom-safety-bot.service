@@ -1,0 +1,15 @@
+[Unit]
+Description=Zoom safety bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=safetybot
+WorkingDirectory=/opt/safetybot
+Environment=ACTION_LOG=/opt/safetybot/logs/actions.log
+ExecStart=/opt/safetybot/venv/bin/python -m safetybot.zoombot
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

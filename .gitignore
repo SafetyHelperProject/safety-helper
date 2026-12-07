@@ -1,0 +1,8 @@
+# Secrets and private lists: never in git.
+.env
+config.toml
+# Runtime output
+logs/
+__pycache__/
+*.pyc
+.DS_Store

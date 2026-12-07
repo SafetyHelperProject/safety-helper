@@ -1,0 +1,510 @@
+# Safety bot settings. Copy to config.toml and edit.
+# Every rule can be turned on or off. The bot does nothing at all until a
+# host makes it co-host. Hosts use Zoom as usual; the few commands the bot
+# takes (by private Zoom chat, or from the team chat) are listed below.
+# The settings builder page (tools/settings-builder.html) can write this file for you.
+
+[meeting]
+number = "123 4567 8901"          # the meeting ID
+passcode = ""                     # the passcode, if the meeting has one
+bot_name = "Safety Helper (bot)"  # the name members see on the bot's tile
+retry_seconds = 60                # if the meeting isn't running, wait this long and try again
+timezone = "America/New_York"     # for the times in the notes to hosts (EST or EDT)
+# Anchors: the trusted servants the bot stays in the meeting through (each one
+# approved the app; see safetybot/obf.py). Exact screen names. The bot never
+# removes an Anchor or deletes their chat, and tells the team if the last Anchor leaves.
+anchors = []
+# Languages for the messages members see. The first is [messages]; each extra one
+# needs its own section, like [messages.es]. Every message then goes out in each language.
+languages = ["en"]
+# Claim host with the host key when the bot joins (the key goes in .env as ZOOM_HOST_KEY).
+# Zoom only allows that when nobody is host; otherwise a host makes the bot host by hand.
+# Needed for co-host on request. Untested in a live meeting: test it first.
+claim_host = false
+# Zoom's own debug log can hold participants' names. Leave it off unless you're
+# chasing a problem, then turn it off again and delete ~/.zoomsdk/logs.
+zoom_debug_log = false
+# Meeting start times, like ["19:00", "20:30"], or "hourly" for every hour on the hour.
+# Used by chat drops set to "+15" and by {next_meeting} in a drop. Left out, the
+# [verification] starts are used, and then "hourly".
+starts = "hourly"
+
+# Anchors who can take over during the day with /handoff NAME in the team chat.
+# Exact screen name = the approval slot they saved with  python3 -m safetybot.obf CODE SLOT
+# (the first Anchor is slot 1). Names here count as Anchors too.
+[anchor_slots]
+# "Pat S - OH" = 1
+# "Lee R - TX" = 2
+
+# ---------------------------------------------------------------- automatic rules
+
+[rules.repeat_chat]
+# The same message (ignoring case, spaces and punctuation) from one person, checked
+# after the word tiers. Two ways, both with "count":
+#   fast: tried count times within one slow-mode period (slow_mode seconds, so it
+#         widens in the slow-down stages), including tries slow mode deleted;
+#   slow: got through count times in a row, each as soon as slow mode allowed.
+# Delete every copy, then remove or hold them. "seconds" is the fast window only when
+# slow mode is off. Private messages to the bot follow the same two rules.
+# Only sees chat to everyone and messages to the bot, never private messages between other people.
+# Except a call for help: a message with a help word and no listed words is never
+# removed for repeating (the person may be in crisis). Slow mode still applies, and
+# the hosts are asked to reach out privately.
+help_words = ["help", "ayuda", "auxilio", "socorro"]
+enabled = true
+count = 3
+seconds = 30
+action = "remove"                 # "remove", or "hold" to send them to the waiting room
+delete_copies = true              # needs message deletion allowed in your Zoom settings
+
+[rules.banned_words]
+# Word tiers (lists under [lists]). The message is always deleted right away.
+# Tier 1 words: the person is removed (or held) on the first try.
+# Tier 2 words: on their "strikes"th tier 2 try. Counted per person while the bot runs.
+enabled = true
+strikes = 3                       # tier 2 tries before removal
+action = "remove"                 # "remove", or "hold" to send them to the waiting room
+
+[rules.hand_spam]
+# Raising and lowering a hand "count" times within "seconds": remove them, or hold them.
+enabled = true
+count = 3
+seconds = 10
+action = "remove"                 # "remove", or "hold" to send them to the waiting room
+
+[rules.new_hand_wait]
+# A hand raised within this many seconds of being admitted is lowered, and the person
+# gets the early_hand note. After that, raised hands stay up.
+enabled = true
+seconds = 300
+
+[rules.private_messages]
+# Members' private messages to the bot (verification requests are handled first).
+# The same word tiers as chat to everyone. The same message repeated (repeat_chat
+# count and seconds) removes the person, except a call for help. A message that passes
+# is passed on to the hosts and co-hosts by private chat, at most one per person every
+# "seconds", with email addresses and 6-number codes taken out. Messages that break a
+# rule are never passed on.
+enabled = true
+pass_on = true
+seconds = 30
+
+[rules.auto_admit]
+# Admit everyone in the waiting room whose name isn't on the lists below,
+# one person at a time, in the order they arrived. Each person waits at least
+# "wait_before_seconds" in the waiting room so the servant can check them, and
+# admits are at least "seconds_between_admits" apart, whoever is next. That gap
+# is also the servant's window to act on the last person's profile picture.
+# Never auto-admits: list names, or anyone a host moved back to the waiting
+# room. Those wait for a host. Someone who left and rejoined counts as new.
+# Every admit sends the hosts a private note with the time (EST or EDT).
+enabled = true
+wait_before_seconds = 10
+seconds_between_admits = 10
+
+[rules.welcome]
+# A private welcome message to each person after they're admitted. The delay
+# matches the profile-picture window, so nobody is welcomed and then sent back.
+enabled = true
+delay_seconds = 10
+
+[rules.rename_generic]
+# Rename "Zoom User", "iPhone" and "iPad" to Zoom User 1, Zoom User 2, and so on,
+# then remind the servants to offer a name change.
+enabled = true
+
+[rules.name_lists]
+# Everyone else is admitted after the auto_admit pause and gap. A listed name
+# never is. What happens instead:
+# screen_name_action, for remove-list names (an exact match):
+#   "remove"  removed from the waiting room, and the hosts are told by private chat
+#   "alert"   alert only: kept in the waiting room, and the hosts are told to remove them
+# disruptor_action, for names containing a listed word or phrase: the same two choices.
+enabled = true
+screen_name_action = "remove"       # "remove" or "alert"
+disruptor_action = "remove"         # or "alert" to hold and flag instead
+
+[rules.duplicate_names]
+# Someone arriving with a name already in the meeting or the waiting room is
+# renamed in the waiting room with the next number: "Pat S" becomes "Pat S 1",
+# the next becomes "Pat S 2". Capital letters don't matter. Hosts are told.
+# Needs renaming in the waiting room allowed in your Zoom settings.
+enabled = true
+
+# ---------------------------------------------------------------- chat rules that delete, never remove
+# These only delete the message. Nobody is removed for them.
+# Hosts and co-hosts are never affected.
+
+[rules.slow_mode]
+# Each message that gets through starts a clock for that person. Anything they
+# post before it runs out is deleted. Deleted messages don't restart the clock.
+enabled = true
+seconds = 30
+
+[rules.newly_admitted_wait]
+# Someone just admitted can't post to everyone for this long.
+enabled = true
+seconds = 60
+
+[rules.links]
+# Email addresses are allowed (allow_email).
+# A link posted to everyone is deleted, unless it's to a site on this list
+# (the site and its pages, like aa.org/the-big-book).
+enabled = true
+allowed_sites = ["aa.org", "aa-intergroup.org"]
+allow_email = true                # email addresses like pat@gmail.com are not links
+
+[rules.text_art]
+# Deletes pictures made of keyboard characters: messages that are mostly
+# symbols, the classic shapes, more than "max_lines" lines, or more than
+# "max_characters" characters. Emoji don't count as symbols.
+enabled = true
+max_lines = 6
+max_characters = 500
+
+[rules.auto_slowdown]
+# Standard is the normal setting, and every start as co-host begins there.
+# Stage 1 (slow) starts when "people" different people break a chat rule
+# within "seconds", or the chat gets very busy: "busy_messages" messages from
+# at least "busy_people" people within "busy_seconds". The same again while in
+# stage 1 moves to stage 2 (slower). Slow-mode and new-arrival deletions don't
+# count: they're the slow-down doing its job.
+# Back to standard after "stage1_quiet_minutes" (stage 1) or
+# "stage2_quiet_minutes" (stage 2) with no trouble. Any trouble restarts the clock.
+# Each change posts a message to everyone (under [messages]) and tells the hosts why.
+# Hosts and co-hosts are never slowed.
+# A host or co-host can take over by private chat to the bot. Three commands:
+#   "chat reset"  back to standard; automatic slow-down on, and it takes new trouble to start again
+#   "slow 1" or "slow 2"  that stage, held until a host sends "chat reset"
+# Members' private messages to the bot are ignored.
+enabled = true
+people = 2
+seconds = 60
+busy_messages = 20
+busy_people = 6
+busy_seconds = 30
+stage1_quiet_minutes = 5
+stage2_quiet_minutes = 10
+
+# What changes in each stage. Anything not listed stays at its standard setting.
+[stages.stage1.slow_mode]
+seconds = 30
+[stages.stage1.newly_admitted_wait]
+seconds = 60
+[stages.stage1.repeat_chat]
+count = 3
+[stages.stage1.auto_admit]
+seconds_between_admits = 30
+
+[stages.stage2.slow_mode]
+seconds = 60
+[stages.stage2.newly_admitted_wait]
+seconds = 120
+[stages.stage2.repeat_chat]
+count = 3
+[stages.stage2.banned_words]
+strikes = 2
+[stages.stage2.auto_admit]
+seconds_between_admits = 60
+
+[rules.picture_watch]
+# Someone who changes their profile picture after they're admitted is removed
+# (action = "remove"), or the servants are alerted to check it (action = "alert").
+# Changes in the first "grace_seconds" after admission don't count: that's the
+# picture loading as they come in.
+# Zoom doesn't tell the bot about video background changes, so a servant
+# watching video has to catch those.
+# KEEP THIS OFF. Tested 2026-12-02: Zoom never sends the picture-change event to
+# a bot, and reading picture paths returns garbage, which caused false removals
+# of people who changed nothing. Watching pictures is a human (video lane) job.
+enabled = false
+quiet_seconds = 10                # at most one alert per person this often
+action = "alert"
+grace_seconds = 15
+
+[rules.no_readmit]
+# Someone the bot removed who comes back (same name, any spelling of spaces and
+# punctuation) isn't admitted again this meeting, even if Zoom's "allow removed
+# participants to rejoin" setting is on. "hold" waits for a host; "remove" removes again.
+enabled = true
+action = "hold"
+
+[rules.camera_on]
+# For camera-on meetings only. After someone is admitted, wait "seconds";
+# camera still off means back to the waiting room. Phone callers can be let through.
+enabled = false
+seconds = 5
+allow_phone = true
+
+# ---------------------------------------------------------------- lists
+# Kept by your group's safety servants. Exact names for the remove list; words or phrases for disruptor names.
+#
+# Better: keep remove-list names out of this file. The team adds them
+# while the bot runs, and they're stored only as fingerprints (logs/name-lists.json),
+# so nobody can read the names from the server:
+#   team chat:          /remove_list_add Ben Dover   /remove_list_delete NAME
+#                       /lists   /list_check NAME
+#   host private chat:  remove list add NAME   lists   list check NAME
+#   command line:       python3 -m safetybot.namelists add remove "Ben Dover"
+# Case, spaces and punctuation are ignored ("bendover" is "Ben Dover"), but spelling
+# variants ("Micheal Hunt" and "Mike Hunt") are separate names. Names typed here
+# still work too; "python3 -m safetybot.namelists import" moves them into the hashed file.
+
+[lists]
+remove_list = []
+disruptor_names = ["zoom support", "zoom admin"]
+# Two tiers of words (rule: [rules.banned_words]). Either way the message is deleted.
+#   Tier 1, slurs, hate and threats: the person is removed on the first try.
+#   Tier 2, swearing: removed on the third tier 2 try ("strikes"). A tier 1 word
+#   after tier 2 words is still tier 1: removed.
+# _words: whole words only ("ass" won't catch "class"). Phrases work too.
+# _anywhere: caught even inside other words or spelled out with spaces or dots
+#   ("s l u r", "s.l.u.r"), or with look-alikes (n1gg3r). Only for words that never
+#   appear inside ordinary words.
+# _emoji: emoji and symbols, matched exactly. Pairs like "👉👌" only match together.
+# Never list words people in trouble use: suicide, relapse, drunk, kill myself.
+tier1_words = []
+tier1_anywhere = []
+tier1_emoji = []
+tier2_words = []
+tier2_anywhere = []
+tier2_emoji = []
+
+# ---------------------------------------------------------------- the team (Telegram, WhatsApp)
+# The bot as a member of the facilitation team. Everything here is optional.
+
+[team]
+# Participants' names are left out of team chat posts unless this is true.
+# (Hosts always get names privately inside Zoom.) Servants' own names are used.
+names_in_team_chat = false
+# A handoff summary with counts and no names, this often (0 = never).
+summary_minutes = 60
+# Added to the hosts' note after every removal, if your group keeps an incident log,
+# like "Please log it in the incident form." Empty = no reminder.
+incident_note = ""
+# Chat closed: /chatclose and /chatopen in the team chat, or "chat close" / "chat open"
+# by private chat from a host. Zoom's own chat setting stays on "Everyone", so private
+# messages to servants always work and the bot can see the chat; "closed" means each
+# person can post once every chat_closed_minutes (faster messages are deleted). If a
+# host sets Zoom's chat to "Host and co-hosts" or "No one", the bot closes chat its way
+# and asks the hosts to set Zoom back to Everyone. A reminder goes to the team chat if
+# chat stays closed for chat_closed_reminder_minutes (0 = never).
+chat_closed_minutes = 5
+chat_closed_reminder_minutes = 15
+# An incident draft in the team chat after every removal, for a servant to complete.
+incident_drafts = true
+# "Sam S is in the meeting" when a listed servant arrives.
+arrival_alerts = true
+# Lanes for /take, /pass and /lanes. Short forms work: "wr" for waiting room.
+lanes = ["waiting room", "chat", "video"]
+# /cohost LANE makes a servant co-host and gives them that lane in one step
+# ("/cohost chat", or "/cohost Pat S chat"). With this on, the bot also renames
+# them to show their lanes, "Pat S - chat", and back to "Pat S" when they pass the
+# lane or sign off. Needs the bot to be host (co-hosts can't rename other co-hosts).
+lane_in_screen_name = false
+# If Zoom makes the bot host: "pass" hands host to a human co-host right away.
+# "keep" holds it (needed for co-host on request), and the team is reminded
+# every 5 minutes whenever no human co-host is present.
+host_mode = "pass"
+# For "override cohost NAME" (two co-hosts agree to make a guest co-host):
+# the second co-host must be a listed servant or Anchor.
+override_needs_listed_cohost = true
+# A line in the team chat each time a scheduled chat drop goes out.
+announce_drops = false
+
+[telegram]
+# Make a bot with @BotFather and put its key in .env as TELEGRAM_BOT_TOKEN.
+# Keep privacy mode ON and never make the bot a group admin: then it only
+# receives messages that start with "/", and can't read the team's conversation.
+# Team chat commands: /cohost /in /out /take /pass /break /back /lanes /status
+# /watch /unwatch /watching /chatreset /slow1 /slow2 /report /help
+enabled = false
+team_chat_ids = []                # the safety chat's number, like -1001234567890
+
+[telegram.servants]
+# Optional. Leave it empty and the team group is the vetting: anyone in the group can
+# give commands there (commands sent to the bot privately are turned away), and each
+# person says their Zoom name once a meeting (/cohost Pat S - OH chat), kept in memory
+# only. Nothing about servants is stored on the server. /add_chat and /remove_chat
+# are for the group's Telegram admins only, either way.
+# A fixed list instead: Telegram account number = exact Zoom screen name. Then each
+# servant can only make themselves co-host, and commands work in private messages too.
+# 123456789 = "Pat S - OH"
+
+[whatsapp]
+# Official WhatsApp Cloud API only (needs a Meta business account and a phone
+# number just for the bot). Keys in .env: WHATSAPP_TOKEN, WHATSAPP_APP_SECRET,
+# WHATSAPP_VERIFY_TOKEN. One-to-one messages: alerts go to each number below.
+# Commands come in by webhook, which needs a public https address pointing at
+# webhook_port. Commands work with or without the "/".
+enabled = false
+phone_number_id = ""
+team_numbers = []                 # who gets alerts, like "15551234567"
+webhook_port = 0                  # 0 = no incoming commands
+api_version = "v21.0"
+# Outside 24 hours since a person last messaged the bot, WhatsApp only allows an
+# approved template. Make one with a single {{1}} variable and name it here.
+alert_template = { name = "", language = "en_US" }
+
+[whatsapp.servants]
+# Phone number (digits) = exact Zoom screen name.
+# "15551234567" = "Pat S - OH"
+
+[verification]
+# Attendance verification (for people who need proof they attended). Two ways:
+#
+# mode = "link": during the window, a member who privately messages the bot a
+#   keyword gets the group's form link. Simple; anyone with the link can use it.
+#
+# mode = "email": the bot itself confirms attendance. In the first window_minutes,
+#   a member privately messages the bot their email address. The bot emails a
+#   6-number code with neutral wording (no meeting or group named), and the member
+#   pastes it back in the chat: that proves they own the address and are in the
+#   meeting, so nobody can send verifications to someone else's address. A reply
+#   of STOP to the code email blocks that address for good. After confirming, the
+#   member can ask to be remembered for remember_days (no code needed till then).
+#   At send_after_minutes, everyone confirmed and still in the meeting (or back
+#   under the same name, or the same name with a number) is emailed the
+#   verification. Then every address is forgotten. Remembered and blocked
+#   addresses are kept only as keyed fingerprints (see safetybot/voalists.py),
+#   which expire and are deleted on schedule. Needs the [email] section.
+#
+# Hosts can also open and close the window by private chat: "verify open", "verify close".
+enabled = false
+mode = "link"
+form_url = ""                     # mode = "link" only
+window_minutes = 10
+starts = "hourly"                 # or a list of meeting start times: ["07:00", "15:30"]
+keywords = ["verify", "verification", "voa", "attendance", "court", "verificar", "asistencia"]
+# mode = "email" only:
+meeting_name = "the online meeting"   # as it should appear in the verification email
+meeting_minutes = 60
+send_after_minutes = 50
+reminder_minute = 40              # a reminder to anyone who hasn't pasted their code yet
+remember_days = 14
+max_requests = 60                 # per meeting
+codes_per_address_per_day = 3
+code_tries = 5
+
+[email]
+# The mailbox that sends verification emails (mode = "email"). Its password goes
+# in .env as VOA_EMAIL_PASSWORD (for Gmail: an app password, which needs
+# 2-Step Verification on). The bot deletes its own sent copies and reads only
+# replies to its code emails; it leaves everything else in the mailbox alone.
+# Gmail: smtp.gmail.com, port 465, imap.gmail.com. StackMail: smtp.stackmail.com,
+# port 465, imap.stackmail.com (set sent_folder = "Sent" and trash_folder = "").
+username = ""
+from_name = "Attendance confirmation"
+smtp_host = "smtp.gmail.com"
+smtp_port = 465
+imap_host = "imap.gmail.com"
+
+# ---------------------------------------------------------------- chat drops
+# Scripted messages posted to everyone at set points, like opening chats and
+# readings. Copy the block for each drop. Only while the bot is co-host, and
+# never twice for the same time.
+#   at: ":00" = that many minutes past every hour; "15:30" = that time each day;
+#       "+15" = 15 minutes after each meeting starts ([meeting] starts).
+#       Leave it empty ([]) for a drop that's only posted by command.
+#   {next_meeting} in the text becomes the next meeting's start time, like 8:00 PM.
+#   days: leave out for every day, or like ["Sat", "Sun"].
+#   text: a blank line starts a new chat message. text_es (and so on) follows
+#         when that language is on in [meeting] languages.
+# Commands: /post ? (the names) and /post NAME in the team chat; "post ?" and "post NAME" by
+# private Zoom chat from a host. [team] announce_drops = true also tells the team chat.
+# The team can add drops while the bot runs, without editing this file:
+#   /add_chat chat_big_book "If you'd like a Big Book, fill out the form on our website." none
+#   /add_chat chat_voa_closed "Verification is closed. The next chance starts at {next_meeting} US Eastern time." +15
+# Each one becomes its own command (/chat_big_book posts it). /remove_chat NAME takes
+# one away. They're kept in logs/chat-drops.json; one with the same name as a drop
+# here replaces it.
+#
+# [[chat_drops]]
+# name = "opening"
+# at = [":00"]
+# text = """
+# Welcome. This is an open meeting of Alcoholics Anonymous.
+#
+# Please keep chat to the topic, and mute unless you're sharing.
+# """
+# text_es = """
+# Bienvenidos. Esta es una reunión abierta de Alcohólicos Anónimos.
+# """
+
+# ---------------------------------------------------------------- messages
+
+[messages]
+welcome = "Welcome to the meeting. If you have questions, please ask the host."
+# Private note to anyone who arrived as "Zoom User", "iPhone" or "iPad", sent right after the welcome.
+# They ask a co-host for a new name; a person checks it, never the bot.
+generic_name = "To change your screen name, send a private chat message to a co-host. We suggest first name, last initial, and state, like Pat S - OH."
+# Posted to everyone when the slow-down stage changes. {seconds} becomes that stage's slow-mode time.
+slowdown_stage1 = "Chat is slowed down for a few minutes: one message every {seconds} seconds."
+slowdown_stage2 = "Chat is slowed down further: one message every {seconds} seconds."
+slowdown_standard = "Chat is back to normal. Thank you for your patience."
+# Private notes to the person whose message was deleted ("" sends nothing).
+# Hosts and co-hosts always get a private note naming the person and the reason.
+# Each note goes at most once per person and reason every 30 seconds.
+banned_deleted = "Decorum tool is running."
+slow_mode_deleted = "Chat is limited to one message every {seconds} seconds."
+chat_closed_deleted = "Chat is closed for now: one message every {minutes} minutes. Private messages to hosts and co-hosts are always fine."
+newly_admitted_deleted = "Welcome. Chat opens for you {seconds} seconds after you arrive."
+link_deleted = "Decorum tool is running. Links aren't allowed in chat."
+text_art_deleted = "Decorum tool is running."
+early_hand = "Welcome. You just got here, so take some time to listen for the meeting's topic and the discussion, then feel free to raise your hand to share. If you're in distress or need help right away, send a private chat message to a co-host."
+private_passed_on = "Thank you. I passed your message to the hosts and co-hosts."
+# Posted to everyone if the bot stops being co-host, so nobody thinks it's still working.
+stopped = "Safety bot is no longer co-host and has stopped. Hosts are on their own until it's made co-host again."
+# Posted to everyone when the bot leaves to rejoin through another Anchor (/handoff).
+handoff = "Safety Helper is switching over and will be back in about 2 minutes. Hosts, please cover."
+chat_closed = "Chat is closed for now because of disruptions. You can post once every {minutes} minutes. Private messages to hosts and co-hosts are always fine."
+chat_opened = ""                  # posted when chat opens again; empty = say nothing
+# Attendance verification. {minutes} and {url} are filled in.
+verify_open = "Attendance verification is open for {minutes} minutes. Send me a private chat message saying \"verify\" and I'll send you the form."
+verify_link = "Here's the attendance verification form: {url} Please fill it in before the meeting ends."
+verify_late = "Verification requests are taken in the first {minutes} minutes of the meeting. Please ask at the start of the next meeting."
+verify_closed = "Attendance verification is closed for this meeting."
+# mode = "email". {deadline}, {days}, {code}, {screen_name}, {meeting_name}, {date}, {start}, {end}, {timezone} are filled in.
+voa_open = "Attendance verification is open for {minutes} minutes. Send me a private chat message with your email address, and I'll email you a code to confirm it."
+voa_check_email = "Please check your email for a 6-number code (look in spam too). Paste it here, and your verification will be emailed at {deadline} if you're still in the meeting."
+voa_confirmed = "Thank you, that's confirmed. Your verification will be emailed at {deadline} if you're still in the meeting. Do you want this address remembered for {days} days, so you won't need a code next time? Reply yes or no."
+voa_reminder = "Reminder: to get your verification, paste the 6-number code from your email here before {deadline}."
+# The code email names no meeting or group, so a wrong address reveals nothing.
+voa_code_email = """Someone asked for a meeting attendance confirmation to be sent to this address.
+
+If that was you, your code is {code}. Paste it into the private chat with the Safety Helper before {deadline}.
+
+If this wasn't you, you can ignore this email. To make sure this address never gets these emails again, reply STOP."""
+# The verification itself. Replace with your group's accepted wording.
+# Blanks: {screen_name} {meeting_name} {meeting_id} {date} {start} {end} {timezone} {deadline}
+voa_subject = "Meeting attendance verification"
+voa_email = """This confirms that {screen_name} attended {meeting_name} (Zoom meeting ID {meeting_id}) on {date}, from {start} to {end} {timezone}.
+
+This is an open meeting of Alcoholics Anonymous. The group keeps no attendance records.
+
+Members are anonymous. The name above is the screen name used in the meeting, and it can't be checked against anyone's legal name.
+
+Attendance was checked automatically: this person asked for verification at the start of the meeting and was still present at {deadline}."""
+
+# Spanish, used when [meeting] languages = ["en", "es"]. Add other languages the same way.
+[messages.es]
+welcome = "Bienvenidos a la reunión. Si tiene preguntas, pregunte al anfitrión."
+generic_name = "Para cambiar su nombre en pantalla, envíe un mensaje privado por chat a un coanfitrión. Sugerimos nombre, inicial del apellido y estado, por ejemplo: Pat S - OH."
+slowdown_stage1 = "El chat está más lento por unos minutos: un mensaje cada {seconds} segundos."
+slowdown_stage2 = "El chat está aún más lento: un mensaje cada {seconds} segundos."
+slowdown_standard = "El chat volvió a la normalidad. Gracias por su paciencia."
+banned_deleted = "La herramienta de decoro está activa."
+slow_mode_deleted = "El chat está limitado a un mensaje cada {seconds} segundos."
+chat_closed_deleted = "El chat está cerrado por ahora: un mensaje cada {minutes} minutos. Los mensajes privados a los anfitriones y coanfitriones siempre están bien."
+newly_admitted_deleted = "Bienvenidos. El chat se abre para usted {seconds} segundos después de llegar."
+link_deleted = "La herramienta de decoro está activa. No se permiten enlaces en el chat."
+text_art_deleted = "La herramienta de decoro está activa."
+early_hand = "Bienvenidos. Acaba de llegar, así que tómese un tiempo para escuchar el tema de la reunión y la conversación, y luego con gusto levante la mano para compartir. Si está en angustia o necesita ayuda de inmediato, envíe un mensaje privado por chat a un coanfitrión."
+private_passed_on = "Gracias. Pasé su mensaje a los anfitriones y coanfitriones."
+stopped = "El asistente de seguridad ya no es coanfitrión y se detuvo. Los anfitriones están por su cuenta hasta que vuelva a ser coanfitrión."
+handoff = "El asistente de seguridad está cambiando y volverá en unos 2 minutos. Anfitriones, por favor cubran."
+chat_closed = "El chat está cerrado por ahora debido a interrupciones. Pueden escribir una vez cada {minutes} minutos. Los mensajes privados a los anfitriones y coanfitriones siempre están bien."
+verify_open = "La verificación de asistencia está abierta por {minutes} minutos. Envíeme un mensaje privado por chat que diga \"verificar\" y le enviaré el formulario."
+verify_link = "Aquí está el formulario de verificación de asistencia: {url} Por favor, llénelo antes de que termine la reunión."
+verify_late = "Las solicitudes de verificación se aceptan en los primeros {minutes} minutos de la reunión. Por favor, pida al comienzo de la próxima reunión."
+verify_closed = "La verificación de asistencia está cerrada para esta reunión."

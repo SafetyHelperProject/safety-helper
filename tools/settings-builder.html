@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Safety Helper Settings</title>
+<style>
+  :root { --bg:#fbfaf7; --fg:#1d1d1b; --muted:#5c5a55; --line:#d9d5cc; --card:#ffffff; --accent:#1f5f8b; --warn:#8a3b12; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#181816; --fg:#ecebe6; --muted:#aaa69c; --line:#3a3833; --card:#22211e; --accent:#7db7e0; --warn:#f0a06c; } }
+  :root[data-theme="dark"] { --bg:#181816; --fg:#ecebe6; --muted:#aaa69c; --line:#3a3833; --card:#22211e; --accent:#7db7e0; --warn:#f0a06c; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:17px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 820px; margin: 0 auto; padding: 24px 16px 80px; }
+  h1 { font-size: 1.7rem; margin: 0 0 .3rem; }
+  .lede { color: var(--muted); margin: 0 0 1.5rem; }
+  fieldset { border:1px solid var(--line); background:var(--card); border-radius:10px; padding:16px 18px 8px; margin:0 0 18px; }
+  legend { font-weight:700; padding:0 6px; font-size:1.1rem; }
+  .row { margin: 0 0 14px; }
+  label { display:block; font-weight:600; }
+  .hint { color:var(--muted); font-size:.92rem; margin:2px 0 6px; }
+  input[type=text], input[type=number], select, textarea { width:100%; font:inherit; color:inherit; background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:8px 10px; }
+  textarea { min-height: 84px; }
+  .check { display:flex; gap:10px; align-items:flex-start; font-weight:600; }
+  .check input { margin-top:5px; width:18px; height:18px; flex:none; }
+  .warn { color: var(--warn); }
+  details { margin: 0 0 14px; }
+  summary { cursor:pointer; font-weight:600; color:var(--accent); }
+  .actions { display:flex; flex-wrap:wrap; gap:10px; margin: 8px 0 12px; }
+  button { font:inherit; padding:10px 16px; border-radius:8px; border:1px solid var(--accent); background:var(--accent); color:var(--bg); cursor:pointer; }
+  button.secondary { background:transparent; color:var(--accent); }
+  pre { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:12px; overflow:auto; font-size:.85rem; max-height: 420px; }
+  #status { color: var(--muted); min-height: 1.4em; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Safety Helper settings</h1>
+  <p class="lede">Answer the questions, then save the result as <strong>config.toml</strong> in the Safety Helper folder. Nothing you type leaves this page: it works offline, and nothing is sent anywhere. The suggested answers are already filled in.</p>
+
+  <form id="f" onsubmit="return false">
+  <fieldset><legend>The meeting</legend>
+    <div class="row"><label for="m_number">Zoom meeting ID</label><input id="m_number" type="text" placeholder="123 4567 8901"></div>
+    <div class="row"><label for="m_passcode">Passcode, if the meeting has one</label><input id="m_passcode" type="text"></div>
+    <div class="row"><label for="m_bot_name">The name members see on the bot's tile</label><input id="m_bot_name" type="text" value="Safety Helper (bot)"></div>
+    <div class="row"><label for="m_timezone">Time zone for the times in notes to hosts</label>
+      <select id="m_timezone"><option>America/New_York</option><option>America/Chicago</option><option>America/Denver</option><option>America/Phoenix</option><option>America/Los_Angeles</option><option>America/Anchorage</option><option>Pacific/Honolulu</option><option>Europe/London</option><option>Europe/Berlin</option><option>Australia/Sydney</option><option>UTC</option></select></div>
+    <div class="row"><label for="m_anchors">Anchors: exact screen names, one per line</label><p class="hint">The trusted servants the bot stays in the meeting through. The bot never removes them, and tells the team when the last one leaves.</p><textarea id="m_anchors"></textarea></div>
+    <div class="row"><label for="m_slots">Anchors who can take over with /handoff: exact screen name = approval slot, one per line</label><p class="hint">The slot is the number each Anchor used when saving their approval (python3 -m safetybot.obf CODE SLOT). The first Anchor is slot 1.</p><textarea id="m_slots" placeholder="Pat S - OH = 1"></textarea></div>
+    <div class="row"><label for="v_starts">Meeting start times, one per line, like 19:00 (empty = every hour on the hour)</label><p class="hint">Used for attendance verification, for chat drops set to "+15", and for the next meeting's time in a drop.</p><textarea id="v_starts"></textarea></div>
+    <div class="row"><label for="m_languages">Languages for messages to members</label>
+      <select id="m_languages"><option value="en">English only</option><option value="en,es">English and Spanish</option></select></div>
+  </fieldset>
+
+  <fieldset><legend>At the door (waiting room)</legend>
+    <div class="row"><label class="check"><input id="r_auto_admit" type="checkbox" checked>Admit people one at a time</label>
+      <p class="hint">Each person waits, and admits are spaced out, so a servant can look at each name and picture.</p>
+      <label for="r_wait">Seconds each person waits</label><input id="r_wait" type="number" min="0" value="10">
+      <label for="r_gap">Seconds between admits</label><input id="r_gap" type="number" min="0" value="10"></div>
+    <div class="row"><label class="check"><input id="r_welcome" type="checkbox" checked>Send each person a private welcome</label>
+      <label for="msg_welcome">Welcome message</label><input id="msg_welcome" type="text" value="Welcome to the meeting. If you have questions, please ask the host."></div>
+    <div class="row"><label class="check"><input id="r_rename_generic" type="checkbox" checked>Number "Zoom User", "iPhone" and "iPad", and tell them how to ask for a name change</label></div>
+    <div class="row"><label class="check"><input id="r_duplicate" type="checkbox" checked>Number duplicate names ("Pat S" becomes "Pat S 1") and tell the hosts</label></div>
+    <div class="row"><label class="check"><input id="r_no_readmit" type="checkbox" checked>Don't re-admit someone the bot removed this meeting</label>
+      <select id="r_no_readmit_action" aria-label="What to do when they come back"><option value="hold">Hold them for a host to decide</option><option value="remove">Remove them again</option></select></div>
+    <div class="row"><label for="l_remove">Remove list: exact names, one per line</label><textarea id="l_remove"></textarea>
+      <select id="r_remove_action" aria-label="Remove list action"><option value="remove">Remove from the waiting room</option><option value="alert">Alert the hosts only</option></select></div>
+    <div class="row"><label for="l_disruptor">Disruptor name patterns, caught anywhere in a name, one per line</label><textarea id="l_disruptor">zoom support
+zoom admin</textarea>
+      <select id="r_disruptor_action" aria-label="Disruptor names action"><option value="remove">Remove from the waiting room</option><option value="alert">Alert the hosts only</option></select></div>
+  </fieldset>
+
+  <fieldset><legend>In the meeting</legend>
+    <div class="row"><label class="check"><input id="r_repeat" type="checkbox" checked>Chat flood: the same message several times removes the person</label>
+      <label for="r_repeat_count">How many copies</label><input id="r_repeat_count" type="number" min="2" value="3"></div>
+    <div class="row"><label class="check"><input id="r_hand" type="checkbox" checked>Hand spam: raising a hand 3 times in 10 seconds removes the person</label></div>
+    <div class="row"><label class="check"><input id="r_new_hand" type="checkbox" checked>New arrivals' hands: a hand raised soon after being admitted is lowered, with a kind note to listen first</label>
+      <label for="r_new_hand_minutes">Minutes</label><input id="r_new_hand_minutes" type="number" min="1" value="5"></div>
+    <div class="row"><label class="check"><input id="r_private" type="checkbox" checked>Private messages to the bot: same word rules, a flood removes, and clean ones are passed on to hosts and co-hosts</label></div>
+    <div class="row"><label class="check"><input id="r_banned" type="checkbox" checked>Word tiers: delete the message. Tier 1 removes on the first try; tier 2 on the third</label>
+      <label for="l_tier1">Tier 1 (slurs, hate, threats): whole words and phrases, one per line</label><textarea id="l_tier1"></textarea>
+      <label for="l_tier1_anywhere">Tier 1, caught even inside words or spelled out ("s l u r"), one per line</label><textarea id="l_tier1_anywhere"></textarea>
+      <label for="l_tier2">Tier 2 (swearing): whole words and phrases, one per line</label><textarea id="l_tier2"></textarea>
+      <label for="l_tier2_anywhere">Tier 2, caught even inside words or spelled out, one per line</label><textarea id="l_tier2_anywhere"></textarea></div>
+    <div class="row"><label class="check"><input id="r_slow" type="checkbox" checked>Slow chat: one message per person every so many seconds (deletes only)</label>
+      <label for="r_slow_seconds">Seconds</label><input id="r_slow_seconds" type="number" min="1" value="30"></div>
+    <div class="row"><label class="check"><input id="r_newly" type="checkbox" checked>Someone just admitted can't post to everyone for a short wait (deletes only)</label>
+      <label for="r_newly_seconds">Seconds</label><input id="r_newly_seconds" type="number" min="1" value="60"></div>
+    <div class="row"><label class="check"><input id="r_links" type="checkbox" checked>Delete links, except to allowed sites</label>
+      <label for="r_sites">Allowed sites, one per line</label><textarea id="r_sites">aa.org
+aa-intergroup.org</textarea></div>
+    <div class="row"><label class="check"><input id="r_text_art" type="checkbox" checked>Delete text art and very long messages</label></div>
+    <div class="row"><label class="check"><input id="r_slowdown" type="checkbox" checked>Slow the chat down automatically when trouble starts, and back to normal after quiet minutes</label></div>
+    <div class="row"><label class="check"><input id="r_camera" type="checkbox">Camera-on meeting: no camera after admitting means back to the waiting room</label>
+      <p class="hint warn">This shuts out people without a camera. Most open meetings leave it off.</p></div>
+  </fieldset>
+
+  <fieldset><legend>The team chat (optional)</legend>
+    <div class="row"><label class="check"><input id="tg_enabled" type="checkbox">Use Telegram</label>
+      <p class="hint">Put the bot's key in .env as TELEGRAM_BOT_TOKEN. Keep privacy mode on and never make the bot a group admin.</p>
+      <label for="tg_chats">Team chat number(s), one per line</label><textarea id="tg_chats" placeholder="-1001234567890"></textarea>
+      <label for="tg_servants">Servant list: Telegram account number = exact Zoom screen name, one per line</label><textarea id="tg_servants" placeholder="123456789 = Pat S - OH"></textarea></div>
+    <div class="row"><label class="check"><input id="wa_enabled" type="checkbox">Use WhatsApp (official Cloud API, needs a Meta business account)</label>
+      <label for="wa_phone_id">Phone number ID from Meta</label><input id="wa_phone_id" type="text">
+      <label for="wa_numbers">Numbers that get alerts, digits only, one per line</label><textarea id="wa_numbers"></textarea>
+      <label for="wa_servants">Servant list: phone number = exact Zoom screen name, one per line</label><textarea id="wa_servants" placeholder="15551234567 = Pat S - OH"></textarea>
+      <label for="wa_port">Webhook port for incoming commands (0 = none)</label><input id="wa_port" type="number" min="0" value="0">
+      <label for="wa_template">Approved alert template name (optional)</label><input id="wa_template" type="text"></div>
+    <div class="row"><label class="check"><input id="t_names" type="checkbox">Include participants' names in team chat posts</label>
+      <p class="hint">Off keeps names inside Zoom, where hosts get them privately. Servants' own names are always used.</p></div>
+    <div class="row"><label for="t_summary">Handoff summary every how many minutes (0 = never)</label><input id="t_summary" type="number" min="0" value="60"></div>
+    <div class="row"><label for="t_lanes">Lanes, one per line</label><textarea id="t_lanes">waiting room
+chat
+video</textarea></div>
+    <div class="row"><label for="t_host_mode">If Zoom makes the bot host</label>
+      <select id="t_host_mode"><option value="pass">Pass host to a human co-host right away (suggested)</option><option value="keep">Keep host, so servants can get co-host with /cohost</option></select></div>
+    <div class="row"><label class="check"><input id="m_claim_host" type="checkbox">Claim host with the host key on joining (key goes in .env as ZOOM_HOST_KEY)</label>
+      <p class="hint warn">Untested in a live meeting. Keep a human co-host present at all times.</p></div>
+  </fieldset>
+
+  <fieldset><legend>Chat drops (optional)</legend>
+    <div class="row"><label for="d_drops">Scripted messages posted to everyone. Start each one with a line: name | times. Put its text under it, and a line with three dashes between drops.</label>
+      <p class="hint">The name is lowercase with underscores, like chat_big_book. Times: :15 (15 past every hour), 19:30 (each day), +15 (15 minutes after each meeting starts), or leave them out to post only by command. A blank line in the text starts a new chat message. {next_meeting} becomes the next meeting's start time. The team can also add drops from the team chat with /add_chat.</p>
+      <textarea id="d_drops" rows="8" placeholder="chat_big_book |
+If you would like a Big Book sent to you, fill out the request form on our website.
+---
+chat_voa_closed | +15
+Verification of attendance for this meeting is closed. The next chance starts at {next_meeting} US Eastern time."></textarea></div>
+  </fieldset>
+
+  <fieldset><legend>Attendance verification (optional)</legend>
+    <div class="row"><label class="check"><input id="v_enabled" type="checkbox">Attendance verification on</label>
+      <label for="v_mode">How</label>
+      <select id="v_mode"><option value="email">The helper confirms attendance and emails the verification (suggested)</option><option value="link">Send the group's form link to members who ask</option></select>
+      <label for="v_url">Form link (form link way only)</label><input id="v_url" type="text" placeholder="https://">
+      <label for="v_name">Meeting name as it appears in the verification email</label><input id="v_name" type="text" value="the online meeting">
+      <label for="v_mailbox">Sending mailbox address (email way only; its password goes in .env as VOA_EMAIL_PASSWORD)</label><input id="v_mailbox" type="text" placeholder="name@gmail.com">
+      <label for="v_provider">Mailbox provider</label><select id="v_provider"><option value="gmail">Gmail</option><option value="stackmail">StackMail</option></select>
+      <label for="v_minutes">Minutes at the start to ask</label><input id="v_minutes" type="number" min="1" value="10">
+</div>
+  </fieldset>
+
+  <div class="actions">
+    <button type="button" id="save">Save config.toml</button>
+    <button type="button" class="secondary" id="copy">Copy the text</button>
+  </div>
+  <p id="status" role="status" aria-live="polite"></p>
+  <details><summary>Show the settings file</summary><pre id="out"></pre></details>
+  <p class="hint">Messages, slow-down stages and Spanish text use the suggested wording. To change them, edit config.toml after saving; every setting is explained in config.example.toml.</p>
+  </form>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const lines = id => $(id).value.split("\n").map(s => s.trim()).filter(Boolean);
+const q = s => '"' + String(s).replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"';
+const arr = a => "[" + a.map(q).join(", ") + "]";
+const on = id => $(id).checked;
+const num = (id, d) => { const n = parseInt($(id).value, 10); return isNaN(n) ? d : n; };
+const pairs = id => lines(id).map(l => l.split("=")).filter(p => p.length >= 2)
+  .map(p => [id === "m_slots" ? p[0].trim() : p[0].replace(/[^0-9-]/g, ""), p.slice(1).join("=").trim()]).filter(p => p[0] && p[1]);
+
+const drops = () => $("d_drops").value.split(/\n\s*---+\s*\n/).map(b => {
+  const ls = b.replace(/^\s+|\s+$/g, "").split("\n");
+  const [name, times = ""] = ls[0].split("|");
+  return { name: name.trim().replace(/^\//, "").toLowerCase(), at: times.split(/[\s,]+/).filter(t => /^(:\d{1,2}|\d{1,2}:\d{2}|\+\d{1,3})$/.test(t)),
+           text: ls.slice(1).join("\n").trim() };
+}).filter(d => /^[a-z][a-z0-9_]{1,31}$/.test(d.name) && d.text);
+
+const ES = {
+  welcome: "Bienvenidos a la reunión. Si tiene preguntas, pregunte al anfitrión.",
+  generic_name: "Para cambiar su nombre en pantalla, envíe un mensaje privado por chat a un coanfitrión. Sugerimos nombre, inicial del apellido y estado, por ejemplo: Pat S - OH.",
+  slowdown_stage1: "El chat está más lento por unos minutos: un mensaje cada {seconds} segundos.",
+  slowdown_stage2: "El chat está aún más lento: un mensaje cada {seconds} segundos.",
+  slowdown_standard: "El chat volvió a la normalidad. Gracias por su paciencia.",
+  banned_deleted: "La herramienta de decoro está activa.",
+  slow_mode_deleted: "El chat está limitado a un mensaje cada {seconds} segundos.",
+  newly_admitted_deleted: "Bienvenidos. El chat se abre para usted {seconds} segundos después de llegar.",
+  link_deleted: "La herramienta de decoro está activa. No se permiten enlaces en el chat.",
+  text_art_deleted: "La herramienta de decoro está activa.",
+  early_hand: "Bienvenidos. Acaba de llegar, así que tómese un tiempo para escuchar el tema de la reunión y la conversación, y luego con gusto levante la mano para compartir. Si está en angustia o necesita ayuda de inmediato, envíe un mensaje privado por chat a un coanfitrión.",
+  private_passed_on: "Gracias. Pasé su mensaje a los anfitriones y coanfitriones.",
+  stopped: "El asistente de seguridad ya no es coanfitrión y se detuvo. Los anfitriones están por su cuenta hasta que vuelva a ser coanfitrión.",
+  verify_open: "La verificación de asistencia está abierta por {minutes} minutos. Envíeme un mensaje privado por chat que diga \"verificar\" y le enviaré el formulario.",
+  verify_link: "Aquí está el formulario de verificación de asistencia: {url} Por favor, llénelo antes de que termine la reunión.",
+  verify_late: "Las solicitudes de verificación se aceptan en los primeros {minutes} minutos de la reunión. Por favor, pida al comienzo de la próxima reunión.",
+  verify_closed: "La verificación de asistencia está cerrada para esta reunión."
+};
+
+function build() {
+  const o = [];
+  const kv = (k, v) => o.push(`${k} = ${v}`);
+  const t = name => { o.push(""); o.push(`[${name}]`); };
+  const slow = num("r_slow_seconds", 30);
+  o.push("# Safety Helper settings, made with tools/settings-builder.html on " + new Date().toISOString().slice(0, 10) + ".");
+  o.push("# Every setting is explained in config.example.toml. Never share this file: it holds your lists.");
+  t("meeting");
+  kv("number", q($("m_number").value.trim() || "123 4567 8901"));
+  kv("passcode", q($("m_passcode").value.trim()));
+  kv("bot_name", q($("m_bot_name").value.trim() || "Safety Helper (bot)"));
+  kv("retry_seconds", 60);
+  kv("timezone", q($("m_timezone").value));
+  kv("anchors", arr(lines("m_anchors")));
+  kv("languages", arr($("m_languages").value.split(",")));
+  kv("claim_host", on("m_claim_host"));
+  const starts = lines("v_starts").filter(s => /^\d{1,2}:\d{2}$/.test(s)).map(s => s.padStart(5, "0"));
+  kv("starts", starts.length ? arr(starts) : q("hourly"));
+  t("anchor_slots"); pairs("m_slots").forEach(([k, v]) => { const n = parseInt(v, 10); if (n > 0) kv(q(k), n); });
+  t("rules.repeat_chat"); kv("enabled", on("r_repeat")); kv("count", num("r_repeat_count", 3)); kv("seconds", 30); kv("action", q("remove")); kv("delete_copies", true);
+  t("rules.banned_words"); kv("enabled", on("r_banned")); kv("strikes", 3); kv("action", q("remove"));
+  t("rules.hand_spam"); kv("enabled", on("r_hand")); kv("count", 3); kv("seconds", 10); kv("action", q("remove"));
+  t("rules.new_hand_wait"); kv("enabled", on("r_new_hand")); kv("seconds", num("r_new_hand_minutes", 5) * 60);
+  t("rules.private_messages"); kv("enabled", on("r_private")); kv("pass_on", true); kv("seconds", 30);
+  t("rules.auto_admit"); kv("enabled", on("r_auto_admit")); kv("wait_before_seconds", num("r_wait", 10)); kv("seconds_between_admits", num("r_gap", 10));
+  t("rules.welcome"); kv("enabled", on("r_welcome")); kv("delay_seconds", 10);
+  t("rules.rename_generic"); kv("enabled", on("r_rename_generic"));
+  t("rules.name_lists"); kv("enabled", true); kv("screen_name_action", q($("r_remove_action").value)); kv("disruptor_action", q($("r_disruptor_action").value));
+  t("rules.duplicate_names"); kv("enabled", on("r_duplicate"));
+  t("rules.slow_mode"); kv("enabled", on("r_slow")); kv("seconds", slow);
+  const newly = num("r_newly_seconds", 60);
+  t("rules.newly_admitted_wait"); kv("enabled", on("r_newly")); kv("seconds", newly);
+  t("rules.links"); kv("enabled", on("r_links")); kv("allowed_sites", arr(lines("r_sites"))); kv("allow_email", true);
+  t("rules.text_art"); kv("enabled", on("r_text_art")); kv("max_lines", 6); kv("max_characters", 500);
+  t("rules.auto_slowdown"); kv("enabled", on("r_slowdown")); kv("people", 2); kv("seconds", 60); kv("busy_messages", 20); kv("busy_people", 6); kv("busy_seconds", 30); kv("stage1_quiet_minutes", 5); kv("stage2_quiet_minutes", 10);
+  t("stages.stage1.slow_mode"); kv("seconds", Math.max(slow, 30));
+  t("stages.stage1.newly_admitted_wait"); kv("seconds", Math.max(newly, 60));
+  t("stages.stage1.repeat_chat"); kv("count", 3);
+  t("stages.stage1.auto_admit"); kv("seconds_between_admits", 30);
+  t("stages.stage2.slow_mode"); kv("seconds", Math.max(slow, 60));
+  t("stages.stage2.newly_admitted_wait"); kv("seconds", Math.max(newly, 120));
+  t("stages.stage2.repeat_chat"); kv("count", 3);
+  t("stages.stage2.banned_words"); kv("strikes", 2);
+  t("stages.stage2.auto_admit"); kv("seconds_between_admits", 60);
+  t("rules.picture_watch"); o.push("# Keep off: in testing it removed people who had changed nothing."); kv("enabled", false); kv("quiet_seconds", 10); kv("action", q("alert")); kv("grace_seconds", 15);
+  t("rules.no_readmit"); kv("enabled", on("r_no_readmit")); kv("action", q($("r_no_readmit_action").value));
+  t("rules.camera_on"); kv("enabled", on("r_camera")); kv("seconds", 5); kv("allow_phone", true);
+  t("lists");
+  kv("remove_list", arr(lines("l_remove")));
+  kv("disruptor_names", arr(lines("l_disruptor"))); kv("tier1_words", arr(lines("l_tier1"))); kv("tier1_anywhere", arr(lines("l_tier1_anywhere")));
+  kv("tier2_words", arr(lines("l_tier2"))); kv("tier2_anywhere", arr(lines("l_tier2_anywhere")));
+  t("team");
+  kv("names_in_team_chat", on("t_names")); kv("summary_minutes", num("t_summary", 60)); kv("incident_drafts", true); kv("arrival_alerts", true);
+  kv("lanes", arr(lines("t_lanes"))); kv("host_mode", q($("t_host_mode").value)); kv("override_needs_listed_cohost", true);
+  t("telegram"); kv("enabled", on("tg_enabled")); kv("team_chat_ids", "[" + lines("tg_chats").map(s => s.replace(/[^0-9-]/g, "")).filter(Boolean).join(", ") + "]");
+  t("telegram.servants"); pairs("tg_servants").forEach(([k, v]) => kv(k, q(v)));
+  t("whatsapp"); kv("enabled", on("wa_enabled")); kv("phone_number_id", q($("wa_phone_id").value.trim()));
+  kv("team_numbers", arr(lines("wa_numbers").map(s => s.replace(/\D/g, "")))); kv("webhook_port", num("wa_port", 0)); kv("api_version", q("v21.0"));
+  kv("alert_template", `{ name = ${q($("wa_template").value.trim())}, language = "en_US" }`);
+  t("whatsapp.servants"); pairs("wa_servants").forEach(([k, v]) => kv(q(k.replace(/\D/g, "")), q(v)));
+  t("verification"); kv("enabled", on("v_enabled")); kv("mode", q($("v_mode").value)); kv("form_url", q($("v_url").value.trim())); kv("window_minutes", num("v_minutes", 10));
+  kv("starts", starts.length ? arr(starts) : q("hourly"));
+  kv("keywords", arr(["verify", "verification", "voa", "attendance", "court", "verificar", "asistencia"]));
+  kv("meeting_name", q($("v_name").value.trim() || "the online meeting")); kv("meeting_minutes", 60); kv("send_after_minutes", 50);
+  kv("reminder_minute", 40); kv("remember_days", 14); kv("max_requests", 60); kv("codes_per_address_per_day", 3); kv("code_tries", 5);
+  t("email"); const sm = $("v_provider").value === "stackmail";
+  kv("username", q($("v_mailbox").value.trim())); kv("from_name", q("Attendance confirmation"));
+  kv("smtp_host", q(sm ? "smtp.stackmail.com" : "smtp.gmail.com")); kv("smtp_port", 465); kv("imap_host", q(sm ? "imap.stackmail.com" : "imap.gmail.com"));
+  if (sm) { kv("sent_folder", q("Sent")); kv("trash_folder", q("")); }
+  t("messages");
+  kv("welcome", q($("msg_welcome").value.trim() || "Welcome to the meeting. If you have questions, please ask the host."));
+  kv("generic_name", q("To change your screen name, send a private chat message to a co-host. We suggest first name, last initial, and state, like Pat S - OH."));
+  kv("slowdown_stage1", q("Chat is slowed down for a few minutes: one message every {seconds} seconds."));
+  kv("slowdown_stage2", q("Chat is slowed down further: one message every {seconds} seconds."));
+  kv("slowdown_standard", q("Chat is back to normal. Thank you for your patience."));
+  kv("banned_deleted", q("Decorum tool is running."));
+  kv("slow_mode_deleted", q("Chat is limited to one message every {seconds} seconds."));
+  kv("newly_admitted_deleted", q("Welcome. Chat opens for you {seconds} seconds after you arrive."));
+  kv("link_deleted", q("Decorum tool is running. Links aren't allowed in chat."));
+  kv("text_art_deleted", q("Decorum tool is running."));
+  kv("early_hand", q("Welcome. You just got here, so take some time to listen for the meeting's topic and the discussion, then feel free to raise your hand to share. If you're in distress or need help right away, send a private chat message to a co-host."));
+  kv("private_passed_on", q("Thank you. I passed your message to the hosts and co-hosts."));
+  kv("stopped", q("Safety bot is no longer co-host and has stopped. Hosts are on their own until it's made co-host again."));
+  kv("verify_open", q("Attendance verification is open for {minutes} minutes. Send me a private chat message saying \"verify\" and I'll send you the form."));
+  kv("verify_link", q("Here's the attendance verification form: {url} Please fill it in before the meeting ends."));
+  kv("verify_late", q("Verification requests are taken in the first {minutes} minutes of the meeting. Please ask at the start of the next meeting."));
+  kv("verify_closed", q("Attendance verification is closed for this meeting."));
+  if ($("m_languages").value.includes("es")) {
+    t("messages.es");
+    Object.entries(ES).forEach(([k, v]) => kv(k, q(v)));
+  }
+  drops().forEach(d => { o.push(""); o.push("[[chat_drops]]"); kv("name", q(d.name)); kv("at", arr(d.at)); kv("text", q(d.text).replace(/\n/g, "\\n")); });
+  return o.join("\n") + "\n";
+}
+
+function refresh() { $("out").textContent = build(); }
+$("f").addEventListener("input", refresh);
+$("f").addEventListener("change", refresh);
+$("save").addEventListener("click", () => {
+  const blob = new Blob([build()], { type: "text/plain" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "config.toml";
+  document.body.appendChild(a); a.click(); a.remove();
+  $("status").textContent = "Saved as config.toml. Move it into the Safety Helper folder, then run the self-check.";
+});
+$("copy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(build()); $("status").textContent = "Copied. Paste it into a file named config.toml."; }
+  catch (e) { $("status").textContent = "Copy didn't work here. Open \"Show the settings file\" and copy it by hand."; }
+});
+refresh();
+</script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+# Test run on your Mac:  docker compose up --build
+# Stop it:               Control-C, then  docker compose down
+services:
+  safetybot:
+    build: .
+    platform: linux/amd64
+    volumes:
+      - ./config.toml:/bot/config.toml:ro
+      - ./.env:/bot/.env      # writable: Zoom hands out a new refresh token each time
+      - ./logs:/bot/logs
+    restart: "no"
+    # WhatsApp commands only: uncomment and match [whatsapp] webhook_port.
+    # 127.0.0.1 keeps it reachable from this computer only; a tunnel or Caddy forwards to it.
+    # ports:
+    #   - "127.0.0.1:8080:8080"

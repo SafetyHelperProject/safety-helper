@@ -1,0 +1,7 @@
+.env
+config.toml
+logs
+tests
+server
+*.md
+__pycache__

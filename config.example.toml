@@ -293,8 +293,12 @@ chat_closed_minutes = 5
 chat_closed_reminder_minutes = 15
 # An incident draft in the team chat after every removal, for a servant to complete.
 incident_drafts = true
-# "Sam S is in the meeting" when a listed servant arrives.
+# "Sam S is in the meeting" when a listed servant arrives (exact screen name only).
 arrival_alerts = true
+# A waiting-room name that is, or is close to, an Anchor's or a listed servant's name
+# ("Pat.S", "PatS", "Pat S - chat") is never auto-admitted: a host looks and decides.
+# Names can be copied, so the bot never trusts a name it hasn't seen a person check.
+hold_trusted_names = true
 # Lanes for /take, /pass and /lanes. Short forms work: "wr" for waiting room.
 lanes = ["waiting room", "chat", "video"]
 # /cohost LANE makes a servant co-host and gives them that lane in one step

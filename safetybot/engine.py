@@ -209,7 +209,7 @@ class Engine(TeamRules):
         if self.active:   # people already here when the bot started aren't newly admitted participants
             self.joined[user_id] = self.clock()
         out: list[Action] = []
-        if normalize(name) in self.anchors():
+        if self.is_anchor_name(name):
             self.anchor_present.add(user_id)
         if normalize(name) in self.watch_names:
             self.watch_ids.add(user_id)

@@ -562,6 +562,95 @@ class HandoffTest(unittest.TestCase):
         self.assertTrue(self.e.is_anchor(9))
 
 
+class AnchorNameSpoofTest(unittest.TestCase):
+    """Names can be copied, so an Anchor is trusted only by the exact screen name, and a
+    name that merely looks like an Anchor's or a servant's is held for a person to admit."""
+    LOOKALIKES = ["Anna.Anchor", "AnnaAnchor", "Anna_Anchor", "Anna Anchor - chat", "Anna Anchor!", "Annä Anchor"]
+
+    def setUp(self):
+        self.clock = Clock()
+        self.e = Engine(cfg(), clock=self.clock)
+        self.e.on_join(1, "Host Hannah", staff=True)
+        self.e.set_active(True)
+
+    def test_exact_name_is_still_an_anchor_whatever_the_capitals(self):
+        for uid, name in ((9, "Anna Anchor"), (10, "ANNA ANCHOR"), (11, " anna anchor ")):
+            self.e.on_join(uid, name)
+            self.assertTrue(self.e.protected(uid), name)
+            self.assertTrue(self.e.is_anchor(uid), name)
+            self.assertIn(uid, self.e.anchor_present)
+
+    def test_a_look_alike_name_is_not_protected(self):
+        for i, name in enumerate(self.LOOKALIKES):
+            uid = 20 + i
+            self.e.on_join(uid, name)
+            self.assertFalse(self.e.protected(uid), name)
+            self.assertFalse(self.e.is_anchor(uid), name)
+            self.assertNotIn(uid, self.e.anchor_present, name)
+
+    def test_a_look_alike_gets_the_chat_rules(self):
+        self.e.on_join(20, "Anna.Anchor")
+        out = self.e.on_chat("m1", 20, "ass", to_everyone=True, to_me=False)
+        self.assertIn("delete_chat", kinds(out))
+        for _ in range(2):
+            self.e.on_hand(20, True)
+            self.e.on_hand(20, False)
+        self.assertIn("remove", kinds(self.e.on_hand(20, True)))
+
+    def test_hosts_are_told_when_a_look_alike_joins(self):
+        out = self.e.on_join(20, "Anna Anchor - chat")
+        self.assertTrue(any("very close" in t for t in texts(out, "notify_staff")))
+        out = self.e.on_join(9, "Anna Anchor")           # the real one: no alert
+        self.assertFalse(any("very close" in t for t in texts(out, "notify_staff")))
+
+    def test_a_look_alike_does_not_hide_the_real_anchor_leaving(self):
+        self.e.on_join(9, "Anna Anchor")
+        self.e.on_join(20, "Anna.Anchor")
+        out = self.e.on_leave(9)
+        self.assertTrue(any("Anchor" in t for t in texts(out, "team_post")))
+
+    def test_a_look_alike_in_the_waiting_room_is_held_not_admitted(self):
+        for i, name in enumerate(self.LOOKALIKES + ["Anna Anchor", "Sam Servant", "sam.servant", "Sam Servant - video"]):
+            uid = 40 + i
+            out = self.e.on_waiting_room(uid, name)
+            self.assertNotIn(uid, self.e.admit_queue, name)
+            self.assertIn(uid, self.e.flagged_waiting, name)
+            self.assertTrue(any("a host decides" in t for t in texts(out, "notify_staff")), name)
+
+    def test_ordinary_names_are_still_admitted(self):
+        self.e.on_waiting_room(50, "Member Max")
+        self.e.on_waiting_room(51, "Sam Smith")           # shares a first name with a servant
+        self.assertIn(50, self.e.admit_queue)
+        self.assertIn(51, self.e.admit_queue)
+
+    def test_holding_trusted_names_can_be_turned_off(self):
+        c = cfg()
+        c["team"]["hold_trusted_names"] = False
+        e = Engine(c, clock=self.clock)
+        e.set_active(True)
+        e.on_waiting_room(60, "Anna.Anchor")
+        self.assertIn(60, e.admit_queue)
+
+    def test_servant_arrival_alert_needs_the_exact_name(self):
+        out = self.e.on_join(70, "Sam Servant")
+        self.assertTrue(any("Sam Servant is in the meeting" in t for t in texts(out, "team_post")))
+        out = self.e.on_join(71, "Sam.Servant")
+        self.assertFalse(any("is in the meeting" in t for t in texts(out, "team_post")))
+        self.assertTrue(any("very close" in t for t in texts(out, "notify_staff")))
+
+    def test_a_real_servant_who_is_cohost_gets_no_look_alike_alert(self):
+        out = self.e.on_join(72, "Sam Servant", staff=True)
+        self.assertFalse(any("very close" in t for t in texts(out, "notify_staff")))
+
+    def test_anchor_slots_names_are_exact_too(self):
+        e = Engine(cfg(anchor_slots={"Ben Backup": 2}), clock=self.clock)
+        e.set_active(True)
+        e.on_join(80, "Ben Backup")
+        e.on_join(81, "Ben.Backup")
+        self.assertTrue(e.protected(80))
+        self.assertFalse(e.protected(81))
+
+
 class DropsTest(unittest.TestCase):
     DROPS = [
         {"name": "opening", "at": [":00"], "text": "Welcome to the meeting.\n\nPlease mute unless sharing.",

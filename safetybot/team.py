@@ -110,14 +110,50 @@ class TeamRules:
         found = [(listed, int(slot)) for listed, slot in slots.items() if n and normalize(listed).startswith(n)]
         return found[0] if len(found) == 1 else None
 
+    @staticmethod
+    def _exact(name: str) -> str:
+        """A screen name compared the way the duplicate-name rule compares it: capitals
+        and spaces at the ends don't matter, but punctuation, inner spaces, lane suffixes
+        and look-alike letters all do. Used wherever a name alone decides who is trusted."""
+        return name.strip().lower()
+
+    def anchor_names(self) -> set[str]:
+        """The Anchors' exact screen names, from [meeting] anchors and [anchor_slots]."""
+        names = list(self.cfg.get("meeting", {}).get("anchors", [])) + list(self.cfg.get("anchor_slots", {}))
+        return {self._exact(a) for a in names} - {""}
+
+    def is_anchor_name(self, name: str) -> bool:
+        """True only for an exact match with an Anchor's screen name ("Pat S", "pat s").
+        "Pat.S", "PatS" and "Pat S - chat" are not matches: anyone can type those names."""
+        return self._exact(name) in self.anchor_names()
+
+    def trusted_lookalike(self, name: str) -> bool:
+        """The name is close to an Anchor's or a listed servant's, by the loose comparison
+        (punctuation, spacing and lane suffix ignored), but is not exactly it."""
+        loose = normalize(self.base_name(name))
+        if not loose:
+            return False
+        trusted = self.anchors() | {normalize(v) for v in self.servants().values()}
+        exact = self.anchor_names() | {self._exact(v) for v in self.servants().values()}
+        return loose in trusted and self._exact(name) not in exact
+
+    def trusted_name(self, name: str) -> bool:
+        """The name is, or looks like, an Anchor's or a listed servant's."""
+        loose = normalize(self.base_name(name))
+        if not loose:
+            return False
+        trusted = self.anchors() | {normalize(v) for v in self.servants().values()}
+        return loose in trusted
+
     def is_anchor(self, user_id: int) -> bool:
         p = self.people.get(user_id)
-        return bool(p) and normalize(self.base_name(p.name)) in self.anchors()
+        return bool(p) and self.is_anchor_name(p.name)
 
     def protected(self, user_id: int) -> bool:
-        """Hosts, co-hosts and Anchors: the rules never touch them."""
+        """Hosts, co-hosts and Anchors: the rules never touch them. An Anchor is known by
+        the exact screen name only; a look-alike name gets no special treatment."""
         p = self.people.get(user_id)
-        return bool(p) and (p.staff or normalize(self.base_name(p.name)) in self.anchors())
+        return bool(p) and (p.staff or self.is_anchor_name(p.name))
 
     def base_name(self, name: str) -> str:
         """A screen name without the lanes the bot added to it: "Pat S - chair, video" is "Pat S"."""
@@ -225,20 +261,33 @@ class TeamRules:
                             log="removed earlier this meeting: held in waiting room")]
         if n and n in self.watch_names:
             out += self._watch_alert(name, "is in the waiting room.", "watched name in waiting room")
+        # A name that is, or looks like, an Anchor's or a servant's is never auto-admitted: names
+        # can be copied, so a person checks. (Anchors who are users on the account can skip the
+        # waiting room entirely; see the README.)
+        if self.team().get("hold_trusted_names", True) and self.trusted_name(name):
+            hold = True
+            out.append(act("notify_staff", text=f"Someone in the waiting room has the name \"{name}\", which is an Anchor's or a servant's "
+                                                "name, or very close to it. I won't admit them on my own; a host decides.",
+                           log="trusted name in waiting room: held"))
         return hold, out
 
     def team_on_join(self, user_id: int, name: str) -> list[Action]:
         out: list[Action] = []
         n = normalize(self.base_name(name))
-        if n in self.anchors():
+        if self.is_anchor_name(name):
             self.anchor_present.add(user_id)
             out.append(act("log_only", log="Anchor is in the meeting"))
+        p = self.people.get(user_id)
+        if self.trusted_lookalike(name) and not (p and p.staff):
+            out.append(act("notify_staff", text=f"\"{name}\" joined with a name very close to an Anchor's or a servant's. "
+                                                "They get no special treatment. Please check who they are.",
+                           log="look-alike of a trusted name joined"))
         if n in self.watch_names:
             self.watch_ids.add(user_id)
             out += self._watch_alert(name, "was admitted.", "watched person admitted")
-        servant_names = {normalize(v): v for v in self.servants().values()}
-        if n in servant_names and self.team().get("arrival_alerts", True):
-            out.append(act("team_post", text=f"{servant_names[n]} is in the meeting.", log="servant arrived"))
+        servant_names = {self._exact(v): v for v in self.servants().values()}
+        if self._exact(name) in servant_names and self.team().get("arrival_alerts", True):
+            out.append(act("team_post", text=f"{servant_names[self._exact(name)]} is in the meeting.", log="servant arrived"))
         return out
 
     def team_on_leave(self, user_id: int, name: str) -> list[Action]:
